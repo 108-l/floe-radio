@@ -110,10 +110,18 @@ export function predict(stones, shot, sweep = 0, team = 0, trace = true) {
   const id = 1 + Math.max(0, ...board.map(s => s.id));
   const active = launch(id, team, shot);
   board.push(active);
-  const path = [];
+  const path = [], tracks = new Map();
+  if (trace) for (const s of stones) tracks.set(s.id,[{x:s.x,y:s.y}]);
   let hit = null, impact = null;
   for (let tick = 0; tick < 2000; tick++) {
     const move = step(board, id, sweep);
+    if (trace && (tick%3===0 || !move.moving || move.out.length)) {
+      for (const s of [...board,...move.out]) {
+        if (s.id===id) continue;
+        const track=tracks.get(s.id), prev=track.at(-1);
+        if (prev.x!==s.x || prev.y!==s.y) track.push({x:s.x,y:s.y});
+      }
+    }
     if (trace && (tick % 4 === 0 || !move.moving) && board.includes(active)) {
       path.push({ x: active.x, y: active.y, tick });
     }
@@ -124,7 +132,7 @@ export function predict(stones, shot, sweep = 0, team = 0, trace = true) {
     }
     if (!move.moving) break;
   }
-  return { id, path, stones: board, hit, impact, exit: {x:active.x,y:active.y} };
+  return { id, path, tracks, stones: board, hit, impact, exit: {x:active.x,y:active.y} };
 }
 
 // Invert the same simulation for a click on open ice. For a hit use the

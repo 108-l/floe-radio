@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newMatch, setTarget, adjust, release, integrate, advance, planShot } from '../game/match.js';
 import { score, whoseTurn } from '../game/ends.js';
-import { R, WALL, HOG, HOUSE, aimThrough } from '../game/ice.js';
+import { R, WALL, HOG, HOUSE, rest } from '../game/ice.js';
 import { chooseShot } from '../game/skip.js';
 
 test('choosing the hammer changes the first player only in normal matches',()=>{
@@ -43,9 +43,14 @@ test('a well-timed sweep converts the blank-or-tie line into a win',()=>{
 test('challenge two requires a real double, not just a scoring shot',()=>{
   const m=newMatch('puzzle',1);
   adjust(m,'aim',.02);
+  const plan=planShot(m);
   const f=delivery(m);
   assert.ok(f.hits.length>=2);
   assert.ok([1,3].every(id=>f.out.some(r=>r.id===id)));
+  for(const id of [1,3]) {
+    const rock=f.out.find(s=>s.id===id);
+    assert.deepEqual(plan.tracks.get(id).at(-1),{x:rock.x,y:rock.y});
+  }
   assert.equal(m.solved,true);
   assert.equal(m.finished,true);
 });
@@ -91,6 +96,18 @@ test('a replay frame is immutable when the live ice changes',()=>{
   setTarget(m,0,0);delivery(m);
   assert.deepEqual(first.frames.at(-1),saved);
   assert.equal(first.frames[0].stones.length,1);
+});
+
+test('illegal early takeout is called on the board and restored after the shot',()=>{
+  const m=newMatch('duo');
+  m.index=1; m.team=0;
+  m.stones=[rest(1,1,0,-3)];
+  setTarget(m,0,-3);
+  const ruling=planShot(m).ruling;
+  assert.equal(ruling.foul,'Protected guard removed');
+  delivery(m);
+  assert.equal(m.notice,ruling.foul);
+  assert.deepEqual(m.stones,ruling.stones);
 });
 
 test('short matches alternate 8 shots, assign hammer, resolve extra ends and reset',()=>{

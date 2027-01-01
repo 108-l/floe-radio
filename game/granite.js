@@ -1,5 +1,5 @@
 import { R, HOUSE } from './ice.js';
-import { X, Y, SCALE, CX, TEE } from './sheet.js';
+import { X, Y, SCALE, CX } from './sheet.js';
 import { disk, oval, box, line, label, grad, random, colors, NAVY, MILK, TAU } from './paint.js';
 
 const shell = ['#ad102e','#c76809'], bright = ['#ff5549','#ffd136'];

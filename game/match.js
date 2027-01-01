@@ -66,7 +66,12 @@ export function adjust(m,key,value) {
 }
 
 export function planShot(m) {
-  return m.plan ||= predict(m.stones,m.shot,0,m.team);
+  if (!m.plan) {
+    const p=predict(m.stones,m.shot,0,m.team);
+    p.ruling=finishThrow(m.stones,p.stones,p.id,m.index,p.hit!==null,m.team);
+    m.plan=p;
+  }
+  return m.plan;
 }
 
 export function release(m) {

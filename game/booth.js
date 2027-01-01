@@ -123,6 +123,7 @@ function call(m,ui) {
     ['Sweep at the hog line.','Split the pair for','Hide behind a guard.'][m.puzzle],
     ['Score two to win.','a double takeout.','Deny the last shot.'][m.puzzle]];
   if(m.mode==='practice') return ['Draw drill','Stop on the button.','Click ice to set the line.'];
+  if(planShot(m).ruling.foul) return ['Guard foul','This shot would remove','a protected guard.'];
   const g=score(m.stones);
   if(m.index<3) return ['Guard zone','Opposing guards are','protected for 3 throws.'];
   return [g.team===null?'House open':teams[g.team]+' count '+g.points,'Click a stone to hit.','Empty ice calls a draw.'];

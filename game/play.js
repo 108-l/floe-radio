@@ -94,7 +94,7 @@ function renderIce(c,m) {
     const plan=planShot(m);
     const distant=plan.exit.y < -3.25 && !plan.hit;
     const out=!plan.stones.some(s=>s.id===plan.id);
-    const tip=hidden?hidden+' far guard'+(hidden>1?'s':''):distant?'Far guard':out?'Shooter exits':plan.hit?'Contact #'+plan.hit:'Skip’s board';
+    const tip=plan.ruling.foul?'Guard foul':hidden?hidden+' far guard'+(hidden>1?'s':''):distant?'Far guard':out?'Shooter exits':plan.hit?'Contact #'+plan.hit:'Skip’s board';
     box(c,LEFT+14,738,162,45,9,'#09223af2',ui.hover==='chart'||ui.focus==='chart'?MINT:'#98bdcf',2);
     label(c,tip,LEFT+29,760,16,MILK,'left',750,105);
     box(c,LEFT+139,748,25,25,5,'#33546d');label(c,'B',LEFT+151,760,15,MINT,'center');

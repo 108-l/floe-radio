@@ -1,7 +1,7 @@
 import { box, line, label, heavy, disk, MILK, NAVY, MINT, SKY, colors, teams } from './paint.js';
-import { R, HOUSE, HOG, HACK, WALL, clamp } from './ice.js';
+import { HOUSE, HOG, HACK, WALL, clamp } from './ice.js';
 import { score, guard } from './ends.js';
-import { X, Y, CX, TEE } from './sheet.js';
+import { X, Y } from './sheet.js';
 import { granite } from './granite.js';
 import { controlButton } from './booth.js';
 
@@ -12,6 +12,36 @@ export const chartTarget=(x,y)=>({x:clamp((x-MID)/K,-2.15,2.15),y:clamp((UP-y)/K
 function trace(c,route,ink,width,dashes=[]) {
   if(route.length<4) return;
   c.save(); c.setLineDash(dashes);line(c,route,ink,width);c.restore();
+}
+
+function projectedRoll(c,track,team,out) {
+  if(track.length<2)return;
+  // Terminate on the visible boundary, following the segment's actual slope.
+  const route=[];
+  for(const p of track) {
+    const x=X(p.x),y=Y(p.y,380);
+    if(out && route.length && (x<385 || x>905 || y<118 || y>642)) {
+      const a=route.at(-2),b=route.at(-1),u=x-a,v=y-b;
+      const t=Math.min(1,u>0?(905-a)/u:u<0?(385-a)/u:1,v>0?(642-b)/v:v<0?(118-b)/v:1);
+      route.push(a+t*u,b+t*v);break;
+    }
+    route.push(x,y);
+  }
+  const stroke=team?'#ffc62d':'#fa493e';
+  trace(c,route,NAVY,9); trace(c,route,stroke,5);
+  trace(c,route,'#fffffd',1.8,[4,8]);
+  for(const t of [0.21,0.5]) {
+    const point=Math.max(1,Math.floor((track.length-1)*t));
+    const a=track[point-1],b=track[point];
+    if(Math.hypot(b.x-track[0].x,b.y-track[0].y)<.32) continue;
+    c.save(); c.translate(X(b.x),Y(b.y,380));c.rotate(Math.atan2(a.y-b.y,b.x-a.x));
+    line(c,[-6,-9,5,0,-6,9],NAVY,7);line(c,[-6,-9,5,0,-6,9],stroke,4.2);c.restore();
+  }
+  if(out) {
+    const x=route.at(-2),y=route.at(-1);
+    disk(c,x,y,15,NAVY,stroke,3);
+    for(const d of [-1,1])line(c,[x-6,y-6*d,x+6,y+6*d],MILK,3.6);
+  }
 }
 
 export function tactics(c,m,ui,plan) {
@@ -36,34 +66,38 @@ export function tactics(c,m,ui,plan) {
   if(finish) disk(c,px(finish.x),py(finish.y),6.2,colors[m.team],NAVY,1.7);
   ui.zones.push({id:'lane',x:133,y:90,w:188,h:342});
   label(c,'Click the lane to aim',221,726,17,MINT,'center');
-  heavy(c,'After the shot',645,68,29,MILK,'center',429,-.08);
+  const kept=plan.ruling.stones;
+  const exits=m.stones.filter(s=>!kept.some(r=>r.id===s.id)).length;
+  const description=plan.ruling.foul?'Guard violation':exits>=2?'Double takeout':exits?'Hit & roll':plan.hit?'Raise & roll':finish&&guard(finish)?'Guard line':'Draw line';
+  heavy(c,description,645,68,32,MILK,'center',429,-.08);
   c.save(); c.beginPath(); c.roundRect(368,101,558,558,14);c.clip();
   box(c,368,101,558,558,0,'#ddf2fb');
-  for(const [r,col] of [[254,'#1669b6'],[169,MILK],[85,'#ed3e42'],[20,MILK]]) disk(c,645,380,r,col);
+  for(const [r,col] of [[249,'#1669b6'],[166,MILK],[83,'#ed3e42'],[20,MILK]]) disk(c,645,380,r,col);
+  for(let i=0;i<60;i++) {
+    const a=i*Math.PI/30,dx=Math.cos(a),dy=Math.sin(a),r=i%5?239:233;
+    line(c,[645+dx*r,380+dy*r,645+dx*245,380+dy*245],'#aedfff',i%5?1.5:3);
+  }
   line(c,[368,380,926,380],'#122a4777',1.5);line(c,[645,96,645,660],'#122a4777',1.5);
   trace(c,first.filter(p=>p.y>-2.3).flatMap(p=>[X(p.x),Y(p.y,380)]),NAVY,4,[6,9]);
   trace(c,second.flatMap(s=>[X(s.x),Y(s.y,380)]),NAVY,3,[4,6]);
   for(const s of m.stones) {
-    const end=plan.stones.find(p=>p.id===s.id);
+    const end=kept.find(p=>p.id===s.id);
     if(!end || Math.hypot(s.x-end.x,s.y-end.y)>.02) {
       granite(c,X(s.x),Y(s.y,380),20,s.team,s.angle,.42);
-      if(end) trace(c,[X(s.x),Y(s.y,380),X(end.x),Y(end.y,380)],NAVY,3,[4,6]);
-      else {
-        const x=X(s.x), y=Y(s.y,380);
-        for(const d of [-1,1])line(c,[x-10,y+10*d,x+10,y-10*d],NAVY,4);
-      }
+      projectedRoll(c,plan.tracks.get(s.id),s.team,!end);
     }
   }
-  const tally=score(plan.stones);
-  for(const rock of plan.stones) {
+  const tally=score(kept);
+  for(const rock of kept) {
     const x=X(rock.x),y=Y(rock.y,380);
+    if(x<383||x>907||y<116||y>644)continue;
     granite(c,x,y,20,rock.team,rock.angle);
     if(tally.ids.includes(rock.id)) disk(c,x,y,26,null,NAVY,2.5);
     if(rock.id===plan.id) disk(c,x,y,30,null,MILK,3);
   }
   c.restore();
-  label(c,'Projected finish without sweeping',645,692,19,SKY,'center');
-  label(c,'Solid rocks show the finish. A cross marks an exit.',645,724,16,MILK,'center');
+  label(c,plan.ruling.foul||'Projected finish without sweeping',645,692,19,plan.ruling.foul?'#ffac6c':SKY,'center');
+  label(c,plan.ruling.foul?'The shooter is removed and the ice is restored.':'Arrows follow the roll. A cross marks an exit.',645,724,16,MILK,'center');
   const col=957;
   heavy(c,'Shot call',col,132,28,MINT,'left',210,-.06);
   for(const [i,[title,val]] of [
@@ -71,7 +105,7 @@ export function tactics(c,m,ui,plan) {
     ['Handle',m.shot.turn===0?'Straight':(m.shot.turn<0?'Left ':'Right ')+Math.abs(m.shot.turn)*100+'%'],
     ['First contact',plan.hit?'Rock '+plan.hit:'None'],
     ['Counting',tally.points?teams[tally.team]+' +'+tally.points:'Blank'],
-    ['Guards',String(plan.stones.filter(guard).length)]
+    ['Guards',String(kept.filter(guard).length)]
   ].entries()) {
     label(c,title,col,194+i*76,16,SKY); label(c,val,col,222+i*76,22,MILK);
     line(c,[col,246+i*76,1184,246+i*76],'#3a566d');
