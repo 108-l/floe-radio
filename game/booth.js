@@ -1,5 +1,5 @@
 import { colors, teams, disk, box, oval, line, path, label, heavy, grad, MILK, NAVY, MINT, SKY } from './paint.js';
-import { score, distance, biting } from './ends.js';
+import { score, distance } from './ends.js';
 import { calls, planShot } from './match.js';
 import { paintHarbour, commentator } from './harbour.js';
 import { matchBoard, crest } from './scoreboard.js';
@@ -34,7 +34,7 @@ function aimPanel(c,m,ui) {
   const s=m.shot;
   const shotName=s.weight>2?'Takeout':s.weight<-1.965?'Guard':s.weight>1?'Back ring':'Draw';
   label(c,'Weight',18,463,19);
-  label(c,shotName,287,463,20,MINT,'right',850);
+  label(c,shotName+'  '+(s.weight>0?'+':'')+s.weight.toFixed(2)+' m',287,463,18,MINT,'right',850,179);
   meter(c,26,497,254,(s.weight-MIN)/RANGE,grad(c,496,13,'#88fbe0','#48cfae'),true);
   ui.zones.push({id:'weight',x:14,y:482,w:279,h:40});
   for(const [x,t,cmd] of [[45,'Guard','guard'],[148,'Tee','draw'],[262,'Hit','hit']]) {
@@ -48,7 +48,8 @@ function aimPanel(c,m,ui) {
     controlButton(c,ui,['left','straight','right'][i],17+93*i,598,85,40,['↶  Left','Straight','Right  ↷'][i],on?'selected':'soft',16);
   }
   controlButton(c,ui,'throw',17,665,273,60,'Throw    SPACE','go',22);
-  label(c,'Click ice to aim  ·  ↑ ↓ weight',154,761,15,'#b6d8e7','center');
+  label(c,'Click ice to aim  ·  ↑ ↓ weight',154,755,15,'#c4daea','center');
+  label(c,'Hold Space after release to sweep',154,779,14,SKY,'center');
 }
 
 function movementPanel(c,m,ui) {
@@ -83,7 +84,7 @@ function resultPanel(c,m,ui) {
   const result=score(m.stones);
   const win=m.finished;
   const main=drill?m.notice:win?teams[winner]+' win!':result.team===null?'Blank end':teams[result.team]+' +'+result.points;
-  const info=drill?(m.stones.length?(distance(m.stones[0])*100).toFixed(1)+' cm from centre':'No stone left in play'):win?'Final score   '+m.totals.join(' – '):m.end>=m.limit?'Tied. Play an extra end.':teams[result.team===null?m.hammer:1-result.team]+' have next hammer';
+  const info=drill?(m.stones.length?(distance(m.stones[0])*100).toFixed(1)+' cm from centre':'No stone left in play'):win&&m.mode==='puzzle'?(m.solved?'Challenge complete':'Challenge missed'):win?'Final score   '+m.totals.join(' – '):m.end>=m.limit?'Tied. Play an extra end.':teams[result.team===null?m.hammer:1-result.team]+' have next hammer';
   heavy(c,main,153,480,33,MILK,'center',275,-.075);
   label(c,info,153,527,17,SKY,'center',750,272);
   if(win && m.mode==='puzzle') {
@@ -95,7 +96,15 @@ function resultPanel(c,m,ui) {
 }
 
 function call(m,ui) {
-  if(ui.replay) return ['Instant replay',ui.replay.paused?'Paused. Use the arrow keys':'Watch the line and weight.',ui.replay.paused?'to step through the shot.':'Click the ice to pause.'];
+  if(ui.replay) {
+    const f=m.last, without=f.forecast.stones.find(s=>s.id===f.id);
+    const actual=f.after.find(s=>s.id===f.id);
+    if(f.hits.length) return ['Instant replay',f.hits.length+' contact'+(f.hits.length===1?'':'s')+'  ·  '+f.out.length+' out','Click ice to pause.'];
+    if(without && actual && !f.forecast.hit && f.trail.some(p=>p.s>.1)) {
+      return ['Sweep effect','+'+Math.round(100*(actual.y-without.y))+' cm of carry','Dashes show no sweep.'];
+    }
+    return ['Instant replay',ui.replay.paused?'Paused. Use the arrows':'Watch the line and weight.',ui.replay.paused?'to step through the shot.':'Click the ice to pause.'];
+  }
   if(m.phase==='thinking') return ['Reading the ice','The Owls are planning','their next shot.'];
   if(m.phase==='end' || m.phase==='drill' || m.phase==='settled') {
     const g=score(m.stones);
@@ -110,7 +119,7 @@ function call(m,ui) {
   }
   if(m.mode==='puzzle' && m.end===3 && m.index===calls[m.puzzle].index) return [
     ['Last rock','Splitting ice','The steal'][m.puzzle],
-    ['Curl past the guard.','Split the pair for','Hide behind a guard.'][m.puzzle],
+    ['Sweep at the hog line.','Split the pair for','Hide behind a guard.'][m.puzzle],
     ['Score two to win.','a double takeout.','Deny the last shot.'][m.puzzle]];
   if(m.mode==='practice') return ['Draw drill','Stop on the button.','Click ice to set the line.'];
   const g=score(m.stones);
@@ -121,7 +130,7 @@ function call(m,ui) {
 export function booth(c,m,ui,time) {
   if(!coast) coast=paintHarbour();
   c.drawImage(coast,984,0,320,800);
-  matchBoard(c,m);
+  matchBoard(c,m,ui.replay?m.last:null);
   if(ui.replay) movementPanel(c,m,ui);
   else if(m.phase==='aim') aimPanel(c,m,ui);
   else if(m.phase==='end' || m.phase==='drill') resultPanel(c,m,ui);
@@ -129,7 +138,9 @@ export function booth(c,m,ui,time) {
   box(c,1000,17,92,33,7,'#09243bd9','#559aaf');
   disk(c,1017,34,5,'#ff414c');label(c,'ON AIR',1030,34,14,MILK);
   controlButton(c,ui,'sound',1174,16,90,33,ui.muted?'Muted':'Sound','glass',15);
+  c.save();c.beginPath();c.rect(984,0,300,516);c.clip();
   commentator(c,1134,454,Math.sin(time*12)>.3 && m.phase==='glide',time%4.7<.13);
+  c.restore();
   box(c,984,514,296,6,0,'#e09e62');
   box(c,984,520,296,7,0,'#744334');
   const [title,l1,l2]=call(m,ui);
@@ -137,6 +148,7 @@ export function booth(c,m,ui,time) {
   label(c,l1,1132,598,18,'#d8efff','center',600,266);
   label(c,l2,1132,624,18,'#d8efff','center',600,266);
   controlButton(c,ui,'help',1001,666,125,45,'How to play','soft',16);
-  controlButton(c,ui,m.last?'replay':'options',1137,666,126,45,m.last?'Replay':'Options','soft',16);
+  const replay=m.last && m.phase!=='glide';
+  controlButton(c,ui,replay?'replay':'options',1137,666,126,45,replay?'Replay':'Options','soft',16);
   controlButton(c,ui,'menu',1001,728,262,48,'Matches    M','soft',18);
 }

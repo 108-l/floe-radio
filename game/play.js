@@ -2,7 +2,8 @@ import { newMatch, planShot, release, integrate, advance, adjust, setTarget } fr
 import { DT, clamp } from './ice.js';
 import { score } from './ends.js';
 import { drawSheet, followStone, CX, LEFT, WIDTH, SCALE, TEE, X, Y } from './sheet.js';
-import { drawPrediction, miniEnd, stonesInPlay } from './granite.js';
+import { drawPrediction, miniEnd, stonesInPlay, comparison } from './granite.js';
+import { tactics, chartTarget } from './tactics.js';
 import { brushTrack, sweepCrew } from './sweeping.js';
 import { booth, weightAt } from './booth.js';
 import { overlay } from './menus.js';
@@ -25,6 +26,7 @@ function releaseControls() {
 
 function start(mode,puzzle=0,level='club') {
   releaseControls();
+  ui.chart=false;
   ui.replay=ui.frame=ui.focus=ui.modal=null;
   game=newMatch(mode,puzzle,level,++seed);
   buffer=0;camera=TEE;
@@ -75,14 +77,27 @@ function renderIce(c,m) {
   c.save();c.beginPath();c.rect(LEFT-16,0,WIDTH+32,800);c.clip();
   drawSheet(c,camera);
   c.beginPath();c.rect(LEFT,0,WIDTH,800);c.clip();
-  if(flight && !['aim','thinking'].includes(m.phase) || replay) {
+  if((flight && !['aim','thinking'].includes(m.phase)) || replay) {
     c.save(); if(!moving)c.globalAlpha=.55;
     brushTrack(c,frame?flight.trail.slice(0,frame.n):flight.trail,camera,flight.team);
     c.restore();
   }
   const count=score(rocks);
+  if(replay)comparison(c,flight,camera);
   const done=!replay && ['end','drill','settled'].includes(m.phase);
   if(m.phase==='aim'&&!replay) drawPrediction(c,planShot(m),m.team,time,ui.guided);
+  if(m.phase==='aim'&&!replay) {
+    const hidden=rocks.filter(s=>Y(s.y)>778).length;
+    const plan=planShot(m);
+    const distant=plan.exit.y < -3.25 && !plan.hit;
+    const out=!plan.stones.some(s=>s.id===plan.id);
+    const tip=hidden?hidden+' far guard'+(hidden>1?'s':''):distant?'Far guard':out?'Shooter exits':plan.hit?'Contact #'+plan.hit:'Skip’s board';
+    box(c,LEFT+14,738,162,45,9,'#09223af2',ui.hover==='chart'||ui.focus==='chart'?MINT:'#98bdcf',2);
+    label(c,tip,LEFT+29,760,16,MILK,'left',750,105);
+    box(c,LEFT+139,748,25,25,5,'#33546d');label(c,'B',LEFT+151,760,15,MINT,'center');
+    ui.zones.push({id:'chart',x:LEFT+14,y:732,w:162,h:51});
+    if(hidden||distant) miniEnd(c,LEFT+85,618,rocks,null,plan);
+  }
   stonesInPlay(c,rocks,camera,active?.id,done?count.ids:[],done && m.phase!=='settled');
   if(active) sweepCrew(c,active,camera,shotTime,b);
   if(moving) {
@@ -94,7 +109,7 @@ function renderIce(c,m) {
         disk(c,X(h.x),Y(h.y,camera),10+age*140,null,NAVY,1.5);c.restore();
       }
     }
-    if(camera<120 && !ui.reduced) miniEnd(c,LEFT+90,85,rocks,active?.id,replay?null:m.plan);
+    if(camera<120 && !ui.reduced) miniEnd(c,LEFT+90,85,rocks,active?.id,flight.forecast);
     if(ui.reduced && active && Y(active.y)>770) {
       box(c,CX-172,736,344,42,8,'#112742de');
       line(c,[CX-152,757,CX+152,757],'#b3eafa',3);
@@ -124,8 +139,9 @@ function draw() {
   ctx.lineJoin='round';ctx.lineCap='round';
   renderIce(ctx,game);
   booth(ctx,game,ui,time);
+  if(ui.chart)tactics(ctx,game,ui,planShot(game));
   if(ui.modal) overlay(ctx,ui);
-  const status=[ui.modal||(ui.replay?'replay':game.phase),teams[game.team],game.end,game.index,...game.totals,game.notice].join(' ');
+  const status=[ui.modal||(ui.chart?'chart':ui.replay?'replay':game.phase),teams[game.team],game.end,game.index,...game.totals,game.notice].join(' ');
   if(lastSpeech!==status) {
     spoken.textContent=status; lastSpeech=status;
   }
@@ -153,8 +169,9 @@ function command(id) {
   if(id?.startsWith('call')) {start('puzzle',Number(id.slice(-1)));return;}
   if(id==='retry'||id==='nextPuzzle') {start('puzzle',(game.puzzle+(id==='retry'?0:1))%3);return;}
   if(id==='resume') {ui.replay=ui.frame=null;camera=TEE;return;}
+  if(id==='chart'&&game.phase==='aim'&&!ui.replay) {ui.chart=!ui.chart;return;}
   if(id==='replay' && game.last && game.phase!=='glide') {
-    releaseControls();ui.replay={i:0,paused:false};return;
+    releaseControls();ui.chart=false;ui.replay={i:0,paused:false};return;
   }
   if(ui.replay) {
     if(id==='primary') {
@@ -164,6 +181,7 @@ function command(id) {
     return;
   }
   if(id==='primary'||id==='throw'||id==='advance') {
+    if(ui.chart) {ui.chart=false;return;}
     if(game.phase==='aim') { sound.strike(.45);release(game); }
     else if(game.phase==='end' && game.finished) ui.modal='menu';
     else advance(game);
@@ -177,12 +195,15 @@ function pointer(e) {
   const bounds=rink.getBoundingClientRect();
   const x=(e.clientX-bounds.left)*1280/bounds.width,y=(e.clientY-bounds.top)*800/bounds.height;
   const hit=ui.zones.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
-  return {x,y,id:hit?.id??(!ui.modal&&x>=LEFT&&x<LEFT+WIDTH?'ice':null)};
+  return {x,y,id:hit?.id??(!ui.modal&&!ui.chart&&x>=LEFT&&x<LEFT+WIDTH?'ice':null)};
 }
 
 function drag(x,y) {
   if(ui.drag==='weight') adjust(game,'weight',weightAt(x));
   if(ui.drag==='ice') setTarget(game,(x-CX)/SCALE,(TEE-y)/SCALE);
+  if(ui.drag==='lane') {
+    const p=chartTarget(x,y);setTarget(game,p.x,p.y);
+  }
   if(ui.drag==='scrub' && ui.replay) {
     ui.replay.paused=true;
     ui.replay.i=clamp((x-CX+186)/372,0,1)*(game.last.frames.length-1);
@@ -194,7 +215,7 @@ rink.addEventListener('pointerdown',e=>{
   e.preventDefault();rink.focus();rink.setPointerCapture(e.pointerId);sound.unlock();
   const {x,y,id}=pointer(e);
   if(id==='ice'&&ui.replay) command('primary');
-  else if(id==='weight'||id==='scrub'||(id==='ice'&&game.phase==='aim')) {ui.drag=id;drag(x,y);}
+  else if(id==='weight'||id==='scrub'||id==='lane'||(id==='ice'&&game.phase==='aim')) {ui.drag=id;drag(x,y);}
   else if(id==='sweep'||(id==='ice'&&game.phase==='glide')) mouseBrush=true;
   else if(id) command(id);
   draw();
@@ -216,7 +237,7 @@ window.addEventListener('keydown',e=>{
   const k=e.code;
   if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Tab','Space','Enter'].includes(k)) e.preventDefault();
   if(k==='Escape') {
-    if(ui.modal)command('close');else if(ui.replay)command('resume');else command('menu');
+    if(ui.modal)command('close');else if(ui.chart)command('chart');else if(ui.replay)command('resume');else command('menu');
     return;
   }
   if(k==='Tab') {
@@ -225,6 +246,7 @@ window.addEventListener('keydown',e=>{
   }
   if(k==='Enter'&&ui.focus) {command(ui.focus);return;}
   if(ui.modal) return;
+  if(k==='KeyB'&&!e.repeat){command('chart');return;}
   if(k==='KeyF') {fast=true;return;}
   if(k==='Space'||k==='Enter') {
     if(e.repeat)return;

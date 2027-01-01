@@ -8,11 +8,11 @@ export const calls = [
     totals:[1,2], lines:[[1,0],[0,2]], index:7, hammer:0,
     rocks:[[1,-1.03,.51],[0,.72,.38],[1,1.24,-.55],[0,-.80,-.92],
       [1,-.29,-1.92],[0,1.12,1.12],[1,.41,-.88]],
-    shot:{aim:.57,weight:-.64,turn:-1} },
+    shot:{aim:.55,weight:-1.03,turn:-1} },
   { name:'Splitting ice', objective:'Split the pair for a double takeout.',
     totals:[2,2],lines:[[0,2],[2,0]],index:7,hammer:0,
-    rocks:[[1,-.09,-.16],[0,-1.11,.74],[1,.05,.39],[0,.79,-.73],[1,-.80,-2.10]],
-    shot:{aim:-.32,weight:5.1,turn:1} },
+    rocks:[[1,-.22,-.48],[0,-1.11,.74],[1,.22,-.48],[0,.79,-.73],[1,-.80,-2.10]],
+    shot:{aim:-.11,weight:5.65,turn:0} },
   { name:'The steal', objective:'Hide a draw. The Owls have the hammer.',
     totals:[1,1],lines:[[0,1],[1,0]],index:6,hammer:1,
     rocks:[[0,.04,-2.21],[1,.69,-.26],[0,1.48,-.65],[1,-1.18,.54],[0,-.51,-1.51],[1,1.16,-1.95]],
@@ -21,11 +21,11 @@ export const calls = [
 
 export function newMatch(mode='puzzle',puzzle=0,level='club',seed=1) {
   const setup=mode==='puzzle'?calls[puzzle]:null;
-  const match={mode,puzzle,level,seed,limit:mode==='practice'?1:3,end:setup?3:1,
+  const match={mode,puzzle,level,seed:setup?1:seed,limit:mode==='practice'?1:3,end:setup?3:1,
     totals:setup?[...setup.totals]:[0,0],lines:setup?setup.lines.slice():[],
     stones:setup?setup.rocks.map(([team,x,y],i)=>rest(i+1,team,x,y,i*1.7+.4)):[],
     hammer:setup?.hammer??(mode==='solo'?1:0),index:setup?.index??0,
-    finished:false,result:null,last:null,notice:'',best:0,attempts:0};
+    finished:false,result:null,last:null,notice:'',best:0,attempts:0,solved:null};
   ready(match,setup?.shot);
   return match;
 }
@@ -80,7 +80,7 @@ export function release(m) {
   const active=launch(id,m.team,m.shot);
   m.stones.push(active);
   m.phase='glide';m.notice='';
-  m.flight={id,team:m.team,active,before,shot:{...m.shot},trail:[],frames:[],ticks:0,hits:[],out:[]};
+  m.flight={id,team:m.team,active,before,shot:{...m.shot},forecast:m.plan,trail:[],frames:[],ticks:0,hits:[],out:[]};
 }
 
 export function integrate(m,brushing) {
@@ -103,7 +103,8 @@ export function integrate(m,brushing) {
   if(!event.moving) {
     const finish=finishThrow(f.before,m.stones,f.id,m.index,!!f.hits.length,m.team);
     m.stones=finish.stones;
-    m.notice=finish.foul || (f.out.length>0 && f.hits.length?'Takeout':f.hits.length?'Contact':
+    const removed=f.out.filter(s=>s.team!==m.team).length;
+    m.notice=finish.foul || (removed>1?'Double takeout':removed?'Takeout':f.hits.length?'Contact':
       !m.stones.includes(f.active)?'Out of play':Math.hypot(f.active.x,f.active.y)<.15?'On the button':'At rest');
     f.after=copyIce(m.stones);
     m.last=f;
@@ -119,7 +120,11 @@ export function advance(m) {
       m.best+=score(m.stones).points;
       m.phase='drill';
     } else if(++m.index===8) {
-      closeEnd(m); m.phase='end';
+      const count=closeEnd(m); m.phase='end';
+      if(m.mode==='puzzle' && m.end===3) {
+        const double=[1,3].every(id=>m.last.out.some(s=>s.id===id));
+        m.solved=count.team===0 && (m.puzzle===0?count.points>=2:m.puzzle===1?double:true);
+      }
     } else ready(m);
   } else if(m.phase==='end' && !m.finished) {
     beginNextEnd(m);ready(m);

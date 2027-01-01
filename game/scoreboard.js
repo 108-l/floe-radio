@@ -47,7 +47,7 @@ function hammer(c,x,y) {
   c.restore();
 }
 
-export function matchBoard(c,m) {
+export function matchBoard(c,m,review=null) {
   box(c,0,0,307,800,0,grad(c,0,800,'#0d3046','#122b43','#0a1b32'));
   station(c);
   box(c,0,89,307,55,0,'#0a1c31');
@@ -81,11 +81,11 @@ export function matchBoard(c,m) {
     label(c,'Scoring draws',18,314,17);label(c,m.best+' / '+m.attempts,289,314,18,MINT,'right');
   }
   line(c,[16,338,290,338],'#466782');
-  const side=m.team;
+  const side=review?.team??m.team;
   const complete=m.phase==='end';
-  const n=complete?4:Math.floor(m.index/2)+1;
+  const n=complete?4:Math.floor(Math.max(0,m.index-(review?1:0))/2)+1;
   const title=drill?'Draw to button':complete?'End complete':teams[side]+' to throw';
-  label(c,m.phase==='glide'||m.phase==='settled'?teams[side]+' on ice':title,18,361,18,MILK,'left',800,185);
+  label(c,review?teams[side]+' replay':m.phase==='glide'||m.phase==='settled'?teams[side]+' on ice':title,18,361,18,MILK,'left',800,185);
   label(c,drill?'#'+(m.attempts+1):'Rock '+n+'/4',288,362,16,SKY,'right');
   for(let i=0;i<4;i++) {
     const used=i<n-1 || (i===n-1 && (complete || m.phase==='settled'));
@@ -93,7 +93,7 @@ export function matchBoard(c,m) {
     if(i===n-1 && !complete) disk(c,x,399,20,null,MINT,2);
     granite(c,x,399,14.7,side,-.35,used?.23:1);
   }
-  if(!drill && m.index===7 && !complete) {
+  if(!drill && m.index===7 && !complete && !review) {
     box(c,217,384,73,30,5,'#a14631'); label(c,'LAST',253,399,15,'#fff2ce','center',900);
   } else if(!drill) {
     const live=score(m.stones);

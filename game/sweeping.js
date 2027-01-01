@@ -1,5 +1,5 @@
 import { X, Y } from './sheet.js';
-import { box, disk, oval, line, path, star, grad, colors, MILK, TAU, NAVY } from './paint.js';
+import { box, disk, oval, line, path, star, MILK, TAU } from './paint.js';
 
 export function brushTrack(c,trail,camera,team) {
   const hue=team?'#dda01d':'#f33e43';
@@ -10,22 +10,34 @@ export function brushTrack(c,trail,camera,team) {
   line(c,stripe,'#ffffffe0',8);
   for(const side of [-1,1]) line(c,points.flatMap(p=>[p.x+side*17,p.y]),hue+'8c',2.5);
   line(c,stripe,hue,3.1);
-  // Each sweep leaves a distinct transverse fan across the running line.
+  // Lay down a polished blue stripe with curved, overlapping brush strokes.
+  const wet=points.filter(p=>p.s>.11);
+  for(let i=1;i<wet.length;i++) {
+    const p=wet[i-1], q=wet[i];
+    if(p.y-q.y>19) continue;
+    line(c,[p.x,p.y,q.x,q.y],'#4db8df44',54);
+    for(const d of [-1,1]) line(c,[p.x+24*d,p.y,q.x+24*d,q.y],'#ffffffcb',3.5);
+  }
   for(let i=0;i<points.length;i++) {
     const {x,y,s}=points[i];
-    if(s<.1 || i%2) continue;
-    const dx=6*Math.cos(i*1.4),w=27+6*Math.sin(i*.7), sign=i%4?1:-1;
-    line(c,[x-w+dx,y+7*sign,x+w+dx,y-7*sign],'#2773a38f',6.5);
-    line(c,[x-w+dx,y+7*sign-2,x+w+dx,y-7*sign-2],'#fffffff5',4.5);
-    if(i%6===0) disk(c,x+w+9,y-3,2.5,'#3abde1');
-    if(i%8===0) star(c,x-w-8,y,5,'#fff');
+    if(s<.1) continue;
+    const dx=6*Math.cos(i*1.4),w=26+4*Math.sin(i*.7),sign=Math.sin(i*.56);
+    c.beginPath();c.moveTo(x-w+dx,y+sign*10);
+    c.quadraticCurveTo(x+dx,y-8,x+w+dx,y-sign*10);
+    c.strokeStyle='#2478999c';c.lineWidth=5;c.stroke();
+    c.strokeStyle='#f1ffffee';c.lineWidth=3.5;c.stroke();
+    for(const d of [-1,1]) {
+      disk(c,x+d*(w+6+5*Math.sin(20*i)),y-3,1.65,'#2ebbe3');
+      disk(c,x+d*(w+10),y+1,2,'#ffffff');
+    }
+    if(i%7===0) star(c,x-w-12,y,7,'#fff');
   }
 }
 
 function teammate(c,x,y,side,team,stroke) {
   c.save(); c.translate(x,y); c.scale(side,1);
   const ink='#091c35', red=team?'#ffbd18':'#ed3441', light=team?'#ffe66e':'#ff6558';
-  const sx=112+5*stroke, sy=-25+side*21, tx=15+35*stroke,ty=-49+side*14;
+  const sx=119+5*stroke, sy=-31+side*24, tx=19+29*stroke,ty=-61+side*23;
   oval(c,sx+5,sy+10,32,49,'#1430472f',null,0,-.51);
   c.save(); c.translate(sx,sy); c.rotate(-.3);
   for(const i of [-1,1]) {

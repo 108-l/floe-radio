@@ -94,7 +94,7 @@ export function predict(stones, shot, sweep = 0, team = 0, trace = true) {
     }
     if (!move.moving) break;
   }
-  return { id, path, stones: board, hit, impact };
+  return { id, path, stones: board, hit, impact, exit: {x:active.x,y:active.y} };
 }
 
 // Invert the same simulation for a click on open ice. For a hit use the

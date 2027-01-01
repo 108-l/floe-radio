@@ -1,6 +1,6 @@
 import { R, HOUSE } from './ice.js';
-import { X, Y, SCALE, CX, TEE } from './sheet.js';
-import { disk, oval, box, path, line, label, grad, random, colors, NAVY, MILK, TAU } from './paint.js';
+import { X, Y, SCALE, CX } from './sheet.js';
+import { disk, oval, box, line, label, grad, random, colors, NAVY, MILK, TAU } from './paint.js';
 
 const shell = ['#ad102e','#c76809'], bright = ['#ff5549','#ffd136'];
 
@@ -42,12 +42,24 @@ export function stonesInPlay(c,stones,camera,activeId,marked=[],showMeasure=fals
     granite(c,x,y,r,s.team,s.angle);
   }
   if (showMeasure) {
+    const tags=[];
     for (const s of stones) if(marked.includes(s.id)) {
       const x=X(s.x),y=Y(s.y,camera), m=Math.hypot(s.x,s.y);
-      const side=x>CX?-1:1;
-      line(c,[x+side*18,y-19,x+side*34,y-35,x+side*89,y-35],NAVY,2);
-      box(c,x+side*71-41,y-53,82,26,5,NAVY);
-      label(c,(m*100).toFixed(1)+' cm',x+side*71,y-40,14,MILK,'center');
+      let bx=x, by=y-46;
+      for(let i=0;i<24;i++) {
+        const angle=-Math.PI/4+Math.PI*i/4;
+        bx=x+Math.cos(angle)*(96+Math.floor(i/8)*52);
+        by=y+Math.sin(angle)*(65+Math.floor(i/8)*38);
+        if(bx<CX-274 || bx>CX+274 || by<66 || by>625)continue;
+        if(tags.some(p=>Math.abs(p.x-bx)<88 && Math.abs(p.y-by)<34))continue;
+        if(stones.some(r=>Math.abs(X(r.x)-bx)<70 && Math.abs(Y(r.y,camera)-by)<43))continue;
+        break;
+      }
+      tags.push({x:bx,y:by});
+      const a=Math.atan2(by-y,bx-x);
+      line(c,[x+Math.cos(a)*24,y+Math.sin(a)*24,bx,by],NAVY,2);
+      box(c,bx-41,by-13,82,26,5,NAVY);
+      label(c,(m*100).toFixed(1)+' cm',bx,by,14,MILK,'center');
     }
   }
 }
@@ -89,6 +101,14 @@ export function drawPrediction(c,sim,team,clock,guided=true) {
       line(c,[px-11,a,px,a-10,px+11,a],NAVY,4);
     }
   }
+}
+
+export function comparison(c,f,camera) {
+  const path=f.forecast.path.filter(p=>Y(p.y,camera)<850 && p.tick<(f.forecast.impact?.tick??Infinity));
+  if(path.length<2 || !f.trail.some(p=>p.s>.05))return;
+  const pts=path.flatMap(p=>[X(p.x),Y(p.y,camera)]);
+  dashed(c,pts,'#ffffffe0',6,[5,8]); dashed(c,pts,'#142c49e8',3.1,[5,8]);
+  disk(c,pts.at(-2),pts.at(-1),R*SCALE,'#1939503c','#142c49cc',2);
 }
 
 export function miniEnd(c,x,y,stones,active,sim) {
