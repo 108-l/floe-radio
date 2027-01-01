@@ -1,4 +1,4 @@
-import { X, Y } from './sheet.js';
+import { X, Y, LEFT, WIDTH } from './sheet.js';
 import { box, disk, oval, line, path, star, MILK, TAU } from './paint.js';
 
 export function brushTrack(c,trail,camera,team) {
@@ -34,10 +34,10 @@ export function brushTrack(c,trail,camera,team) {
   }
 }
 
-function teammate(c,x,y,side,team,stroke) {
+function teammate(c,x,y,side,team,stroke,reach) {
   c.save(); c.translate(x,y); c.scale(side,1);
   const ink='#091c35', red=team?'#ffbd18':'#ed3441', light=team?'#ffe66e':'#ff6558';
-  const sx=119+5*stroke, sy=-31+side*24, tx=19+29*stroke,ty=-61+side*23;
+  const sx=reach+5*stroke, sy=-31+side*24, tx=19+29*stroke,ty=-62+side*23;
   oval(c,sx+5,sy+10,32,49,'#1430472f',null,0,-.51);
   c.save(); c.translate(sx,sy); c.rotate(-.3);
   for(const i of [-1,1]) {
@@ -73,12 +73,18 @@ function teammate(c,x,y,side,team,stroke) {
   c.restore(); c.restore();
 }
 
-export function sweepCrew(c,s,camera,time,strength) {
+export function sweepCrew(c,s,camera,time,strength,rocks) {
   const x=X(s.x), y=Y(s.y,camera);
   if(y<-90 || y>920 || strength<.05) return;
   c.save();c.globalAlpha*=Math.min(1,strength*2.3);
   const stroke=Math.sin(time*TAU*3.5);
-  for(const side of [-1,1]) teammate(c,x,y,side,s.team,stroke);
+  for(const side of [-1,1]) {
+    const space=side<0?x-LEFT:LEFT+WIDTH-x;
+    if(space<120)continue;
+    const crowded=rocks.some(r=>r!==s && Math.abs(X(r.x)-x-117*side)<62 && Math.abs(Y(r.y,camera)-y+31-24*side)<70);
+    const reach=Math.min(crowded?181:119,space-52);
+    teammate(c,x,y,side,s.team,stroke,reach);
+  }
   for(let j=0;j<43;j++) {
     const phase=(time*2+j*.13)%1;
     const dx=(j%2?1:-1)*(14+59*phase+13*Math.sin(j*11));

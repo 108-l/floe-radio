@@ -1,5 +1,5 @@
 import { R, HOUSE } from './ice.js';
-import { X, Y, SCALE, CX } from './sheet.js';
+import { X, Y, SCALE, CX, TEE } from './sheet.js';
 import { disk, oval, box, line, label, grad, random, colors, NAVY, MILK, TAU } from './paint.js';
 
 const shell = ['#ad102e','#c76809'], bright = ['#ff5549','#ffd136'];
@@ -115,12 +115,13 @@ export function miniEnd(c,x,y,stones,active,sim) {
   c.save();c.translate(x,y);
   box(c,-71,-67,142,183,15,'#071d38d9','#d8f3fd',2);
   box(c,-61,-57,122,162,8,'#cfeaff');
-  const k=24;
+  const k=16;
   for(const [r,col] of [[HOUSE,'#1a65b6'],[1.22,MILK],[.61,'#ec3e46'],[.15,MILK]]) disk(c,0,0,r*k,col);
   line(c,[0,-57,0,105],NAVY); line(c,[-61,0,61,0],NAVY);
   if(sim) {
-    const points=sim.path.filter(p=>p.y>-4.3 && p.tick<(sim.impact?.tick??Infinity)).flatMap(p=>[p.x*k,-p.y*k]);
+    const points=sim.path.filter(p=>p.y>-6.4 && p.tick<(sim.impact?.tick??Infinity)).flatMap(p=>[p.x*k,-p.y*k]);
     if(points.length>2) dashed(c,points,NAVY,1.6,[3,4]);
+    if(points.length>=2)disk(c,points.at(-2),points.at(-1),5.5,'#fff9',NAVY,1.8);
   }
   for(const s of stones) {
     const py=Math.min(100,-s.y*k);
@@ -128,4 +129,37 @@ export function miniEnd(c,x,y,stones,active,sim) {
     disk(c,s.x*k,py,4,colors[s.team],NAVY,1.5);
   }
   c.restore();
+}
+
+// Sample only recorded frames up to the current replay position.
+export function hitTrails(c,f,camera,tick) {
+  if(!f?.hits.length || f.hits[0].tick>tick)return;
+  for(const s of f.before) {
+    const pts=[X(s.x),Y(s.y,camera)];
+    let lastX=s.x,lastY=s.y;
+    for(const frame of f.frames) {
+      if(frame.tick>tick)break;
+      const r=frame.stones.find(a=>a.id===s.id);
+      if(!r)break;
+      if(Math.hypot(r.x-lastX,r.y-lastY)<.025)continue;
+      pts.push(X(r.x),Y(r.y,camera)); lastX=r.x; lastY=r.y;
+    }
+    if(pts.length<6)continue;
+    const stroke=s.team?'#ffbf22':'#fa4739';
+    line(c,pts,'#12254092',9);line(c,pts,stroke,5);
+    dashed(c,pts,'#fffffe',2,[4,8]);
+    disk(c,pts[0],pts[1],18,'#ffffff4d',NAVY,1.7);
+    if(pts.length>18) {
+      const a=Math.floor(pts.length*.25)*2;
+      const angle=Math.atan2(pts[a+1]-pts[a-1],pts[a]-pts[a-2]);
+      c.save();c.translate(pts[a],pts[a+1]);c.rotate(angle);
+      line(c,[-6,-8,4,0,-6,8],NAVY,7);line(c,[-6,-8,4,0,-6,8],stroke,4.5);c.restore();
+    }
+    const gone=f.out.some(r=>r.id===s.id) && !f.frames[Math.min(f.frames.length-1,Math.floor(tick/2))]?.stones.some(a=>a.id===s.id);
+    if(gone) {
+      const ex=pts.at(-2),ey=pts.at(-1);
+      disk(c,ex,ey,14,NAVY,stroke,2.5);
+      for(const d of [-1,1])line(c,[ex-6,ey-d*6,ex+6,ey+d*6],MILK,3);
+    }
+  }
 }

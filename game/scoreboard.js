@@ -83,7 +83,7 @@ export function matchBoard(c,m,review=null) {
   line(c,[16,338,290,338],'#466782');
   const side=review?.team??m.team;
   const complete=m.phase==='end';
-  const n=complete?4:Math.floor(Math.max(0,m.index-(review?1:0))/2)+1;
+  const n=complete?4:Math.floor(Math.max(0,m.index-(review&&m.phase!=='settled'?1:0))/2)+1;
   const title=drill?'Draw to button':complete?'End complete':teams[side]+' to throw';
   label(c,review?teams[side]+' replay':m.phase==='glide'||m.phase==='settled'?teams[side]+' on ice':title,18,361,18,MILK,'left',800,185);
   label(c,drill?'#'+(m.attempts+1):'Rock '+n+'/4',288,362,16,SKY,'right');

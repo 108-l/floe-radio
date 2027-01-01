@@ -29,7 +29,7 @@ export function overlay(c,ui) {
     say('Hammer throws last. The non-scoring team gets it next.',550);
     say('Blank ends keep the hammer. On the first three throws,',576);
     say('removing an opposing free guard restores the ice.',602);
-    say('Short rocks and out-of-bounds stones leave play.',628);
+    say('Press B to place far guards on the full sheet.',628);
     btn('closeHelp',370,658,550,47,'Back to the ice','go');
   } else if(options) {
     say('Shot preview',203,MINT,21);

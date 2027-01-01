@@ -12,7 +12,10 @@
     canvas { width:min(100vw,160vh); height:auto; aspect-ratio:8/5; max-height:100%;
       touch-action:none; user-select:none; display:block; outline:0 }
     .spoken { position:fixed; left:-10000px; width:1px; overflow:hidden }
-    @media (orientation:portrait) { canvas {width:100vw} }
+    @media (max-aspect-ratio: 4/5) {
+      canvas { position:absolute; left:50%; top:50%; width:min(100dvh,160vw);
+        max-height:none; transform:translate(-50%,-50%) rotate(90deg) }
+    }
   </style>
 </head>
 <body>

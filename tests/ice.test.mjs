@@ -42,6 +42,25 @@ test('a hit on a tandem pair transfers momentum through both stones', () => {
   assert.equal(rocks[0].y, -0.2);
 });
 
+test('dead-centre split is mirror symmetric and independent of list order',()=>{
+  for (const dx of [.17,.2,.21,.22,.23,.24,.25,.26]) {
+    const pair=[rest(1,1,-dx,-.48),rest(2,1,dx,-.48)];
+    const board=[...pair,launch(3,0,shot(0,5.65))];
+    const reverse=copyIce(board).reverse();
+    for(let tick=0;tick<900;tick++) {
+      const move=step(board,3), reversed=step(reverse,3);
+      assert.equal(move.moving,reversed.moving);
+      assert.equal(board.length,reverse.length);
+      for(const rock of board) {
+        const mirrored=reverse.find(s=>s.id===rock.id);
+        near(rock.x,mirrored.x,1e-7); near(rock.y,mirrored.y,1e-7);
+      }
+      near(pair[0].x,-pair[1].x,1e-7); near(pair[0].y,pair[1].y,1e-7);
+      if(!move.moving)break;
+    }
+  }
+});
+
 test('fully across the back, touching a wall, short of hog, contact exception', () => {
   const rocks = [rest(1,1,WALL-R,0), rest(2,0,0,HOUSE+R+0.001), rest(3,1,1,HOUSE+R-0.001)];
   assert.equal(step(rocks,1).out.length,2);

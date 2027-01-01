@@ -2,7 +2,7 @@ import { newMatch, planShot, release, integrate, advance, adjust, setTarget } fr
 import { DT, clamp } from './ice.js';
 import { score } from './ends.js';
 import { drawSheet, followStone, CX, LEFT, WIDTH, SCALE, TEE, X, Y } from './sheet.js';
-import { drawPrediction, miniEnd, stonesInPlay, comparison } from './granite.js';
+import { drawPrediction, miniEnd, stonesInPlay, comparison, hitTrails } from './granite.js';
 import { tactics, chartTarget } from './tactics.js';
 import { brushTrack, sweepCrew } from './sweeping.js';
 import { booth, weightAt } from './booth.js';
@@ -84,6 +84,9 @@ function renderIce(c,m) {
   }
   const count=score(rocks);
   if(replay)comparison(c,flight,camera);
+  if(flight && (moving || m.phase==='settled' || flight.hits.length>1)) {
+    hitTrails(c,flight,camera,frame?.tick??flight.ticks);
+  }
   const done=!replay && ['end','drill','settled'].includes(m.phase);
   if(m.phase==='aim'&&!replay) drawPrediction(c,planShot(m),m.team,time,ui.guided);
   if(m.phase==='aim'&&!replay) {
@@ -99,7 +102,7 @@ function renderIce(c,m) {
     if(hidden||distant) miniEnd(c,LEFT+85,618,rocks,null,plan);
   }
   stonesInPlay(c,rocks,camera,active?.id,done?count.ids:[],done && m.phase!=='settled');
-  if(active) sweepCrew(c,active,camera,shotTime,b);
+  if(active) sweepCrew(c,active,camera,shotTime,b,rocks);
   if(moving) {
     for(const h of flight.hits) {
       const age=shotTime-h.tick*DT;
@@ -149,7 +152,7 @@ function draw() {
 
 function tick(now) {
   const dt=clamp((now-previous)/1000,0,.16);previous=now;
-  if(!ui.modal) time+=dt;
+  if(!ui.modal && !ui.reduced) time+=dt;
   walk(dt);draw();
   requestAnimationFrame(tick);
 }
@@ -193,7 +196,9 @@ function command(id) {
 
 function pointer(e) {
   const bounds=rink.getBoundingClientRect();
-  const x=(e.clientX-bounds.left)*1280/bounds.width,y=(e.clientY-bounds.top)*800/bounds.height;
+  const vertical=matchMedia('(max-aspect-ratio: 4/5)').matches;
+  const u=(e.clientX-bounds.left)/bounds.width,v=(e.clientY-bounds.top)/bounds.height;
+  const x=1280*(vertical?v:u),y=800*(vertical?1-u:v);
   const hit=ui.zones.find(b=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
   return {x,y,id:hit?.id??(!ui.modal&&!ui.chart&&x>=LEFT&&x<LEFT+WIDTH?'ice':null)};
 }

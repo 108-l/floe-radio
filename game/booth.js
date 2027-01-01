@@ -60,7 +60,7 @@ function movementPanel(c,m,ui) {
   const busy=m.phase==='thinking';
   const ai=busy||m.computer;
   const b=ui.frame?.brush??m.brush;
-  const speed=busy?0:Math.hypot(v?.vx||0,v?.vy||0);
+  const speed=busy||!v||!(ui.frame?.stones??m.stones).includes(v)?0:Math.hypot(v.vx,v.vy);
   const isSweeping=(ui.frame?.s??m.sweep)>.1;
   const disabled=!traveling || ai || b<=0 || f?.hits.length || !m.stones.includes(v);
   label(c,replay?'Replay':busy?'Calling shot':'Speed',18,467,19);
@@ -75,7 +75,7 @@ function movementPanel(c,m,ui) {
   label(c,Math.round(b*100)+'%',288,596,19,MINT,'right');meter(c,21,621,264,b,MINT);
   const title=replay?'Back to game':busy?'Owls planning…':!traveling?'Continue':ai?'Owls throwing':disabled?'Coasting':isSweeping?'Sweeping!':'Hold to sweep';
   controlButton(c,ui,replay?'resume':!traveling?'advance':'sweep',17,665,273,60,title,replay||!disabled?'go':'soft',22);
-  label(c,replay?'← → seek    ·    Space pause':ai?'Hold F to fast-forward':traveling?'Hold Space or left mouse':'Space to continue',154,760,15,'#c4deef','center');
+  label(c,replay?'← → seek    ·    Space pause':ai||traveling&&disabled?'Hold F to fast-forward':traveling?'Hold Space or left mouse':'Space to continue',154,760,15,'#c4deef','center');
 }
 
 function resultPanel(c,m,ui) {
@@ -101,7 +101,8 @@ function call(m,ui) {
     const actual=f.after.find(s=>s.id===f.id);
     if(f.hits.length) return ['Instant replay',f.hits.length+' contact'+(f.hits.length===1?'':'s')+'  ·  '+f.out.length+' out','Click ice to pause.'];
     if(without && actual && !f.forecast.hit && f.trail.some(p=>p.s>.1)) {
-      return ['Sweep effect','+'+Math.round(100*(actual.y-without.y))+' cm of carry','Dashes show no sweep.'];
+      const extra=Math.round(100*(actual.y-without.y));
+      return ['Sweep effect',(extra>0?'+':'')+extra+' cm of carry','Dashes show no sweep.'];
     }
     return ['Instant replay',ui.replay.paused?'Paused. Use the arrows':'Watch the line and weight.',ui.replay.paused?'to step through the shot.':'Click the ice to pause.'];
   }
@@ -111,7 +112,7 @@ function call(m,ui) {
     return [m.notice||'End complete',g.points?teams[g.team]+' count '+g.points+'.':'No team counts.',m.phase==='end'?'Closest stones marked.':'R replays the shot.'];
   }
   if(m.phase==='glide') {
-    if(m.flight.hits.length) return ['Contact!','Watch the roll after','the hit.'];
+    if(m.flight.hits.length) return [m.flight.hits.length>1?'Double hit!':'Contact!','Arrows trace each roll.','A cross means out.'];
     if(m.computer) return ['Owls on ice','Press and hold F','to speed up play.'];
     if(m.brush<=0) return ['Brooms up!','Out of sweep energy.','Let the rock settle.'];
     if(m.sweep>.1) return ['Sweep!','More carry, less curl.','Release to let it bend.'];
@@ -139,7 +140,7 @@ export function booth(c,m,ui,time) {
   disk(c,1017,34,5,'#ff414c');label(c,'ON AIR',1030,34,14,MILK);
   controlButton(c,ui,'sound',1174,16,90,33,ui.muted?'Muted':'Sound','glass',15);
   c.save();c.beginPath();c.rect(984,0,300,516);c.clip();
-  commentator(c,1134,454,Math.sin(time*12)>.3 && m.phase==='glide',time%4.7<.13);
+  commentator(c,1134,454,Math.sin(time*12)>.3 && m.phase==='glide',!ui.reduced&&time%4.7<.13);
   c.restore();
   box(c,984,514,296,6,0,'#e09e62');
   box(c,984,520,296,7,0,'#744334');

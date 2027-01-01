@@ -1,4 +1,4 @@
-import { HOUSE, WALL, HOG, R, clamp } from './ice.js';
+import { HOUSE, WALL, HOG, clamp } from './ice.js';
 import { layer, random, label, heavy, line, box, disk, oval, path, grad, star, TAU, NAVY } from './paint.js';
 
 export const LEFT = 322, WIDTH = 646, CX = LEFT + WIDTH/2, SCALE = WIDTH/(2*WALL), TEE = 318;
@@ -122,7 +122,7 @@ export function drawSheet(c, camera) {
 }
 
 export function followStone(active,elapsed,lastCamera) {
-  const goal = active ? clamp(532+active.y*SCALE, -1315, TEE) : TEE;
+  const goal = active ? clamp(569+active.y*SCALE, -1315, TEE) : TEE;
   const f=clamp(elapsed/.43,0,1);
   const start=TEE+(goal-TEE)*f*f*(3-2*f);
   return lastCamera==null ? start : lastCamera+clamp(start-lastCamera,-150,150);

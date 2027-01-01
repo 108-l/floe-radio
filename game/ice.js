@@ -36,21 +36,45 @@ function glide(s, brush) {
   s.vy = next > STOP ? uy * next : 0;
 }
 
-function contact(a, b, hits) {
+function contact(a, b) {
   const dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
   if (d2 >= 4 * R * R) return;
   const d = Math.sqrt(d2), nx = d ? dx / d : 1, ny = d ? dy / d : 0;
-  const split = (2 * R - d) / 2;
-  a.x -= split * nx; a.y -= split * ny;
-  b.x += split * nx; b.y += split * ny;
   const closing = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
-  if (closing <= 0) return;
-  const impulse = (1 + BOUNCE) * closing * 0.5;
-  a.vx -= impulse * nx; a.vy -= impulse * ny;
-  b.vx += impulse * nx; b.vy += impulse * ny;
-  if (closing > 0.04) {
-    a.spin *= 0.30; b.spin *= 0.30;
-    hits.push({ a: a.id, b: b.id, speed: closing, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  if (closing<=0 && d>2*R-1e-8) return;
+  return { a,b,nx,ny,split:(2*R-d)/2,closing,impulse:0,delta:0 };
+}
+
+function resolveContacts(batch, hits) {
+  // Project the whole contact set together. A simultaneous split must not
+  // favour whichever of the two receivers appears first in the stone list.
+  const coupled=batch.length>1;
+  for(const h of batch) {
+    const {a,b,nx,ny,split}=h;
+    a.x-=split*nx; a.y-=split*ny;
+    b.x+=split*nx; b.y+=split*ny;
+  }
+  for(let i=0;i<(coupled?24:1);i++) {
+    let maxChange=0;
+    for(const h of batch) {
+      const {a,b,nx,ny,closing}=h;
+      const remaining=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;
+      const change=(remaining+BOUNCE*Math.max(0,closing))*.5;
+      h.delta=Math.max(-h.impulse,change*(coupled?.62:1));
+      maxChange=Math.max(Math.abs(h.delta),maxChange);
+    }
+    if(maxChange<1e-9)break;
+    for(const h of batch) {
+      const {a,b,nx,ny,delta}=h;
+      a.vx-=delta*nx; a.vy-=delta*ny;
+      b.vx+=delta*nx; b.vy+=delta*ny;
+      h.impulse+=delta;
+    }
+  }
+  for(const {a,b,closing,impulse} of batch) {
+    if(impulse<.035)continue;
+    a.spin*=.30; b.spin*=.30;
+    hits.push({a:a.id,b:b.id,speed:Math.max(0,closing),x:(a.x+b.x)/2,y:(a.y+b.y)/2});
   }
 }
 
@@ -58,10 +82,16 @@ export function step(stones, activeId, sweep = 0) {
   const hits = [], out = [];
   for (const s of stones) glide(s, s.id === activeId ? clamp(sweep, 0, 1) : 0);
   // Iterate contacts so a packed double hit can transmit in a single tick.
-  for (let pass = 0; pass < 3; pass++) {
+  for (let pass = 0; pass < 6; pass++) {
+    const batch=[];
     for (let i = 0; i < stones.length; i++) {
-      for (let j = i + 1; j < stones.length; j++) contact(stones[i], stones[j], hits);
+      for (let j = i + 1; j < stones.length; j++) {
+        const h=contact(stones[i],stones[j]);
+        if(h)batch.push(h);
+      }
     }
+    if(!batch.length)break;
+    resolveContacts(batch,hits);
   }
   let moving = false;
   for (let i = stones.length - 1; i >= 0; i--) {
