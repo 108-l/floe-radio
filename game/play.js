@@ -28,7 +28,7 @@ function start(mode,puzzle=0,level='club') {
   releaseControls();
   ui.chart=false;
   ui.replay=ui.frame=ui.focus=ui.modal=null;
-  game=newMatch(mode,puzzle,level,++seed);
+  game=newMatch(mode,puzzle,level,++seed,mode==='solo'||mode==='duo'?ui.hammer:null);
   buffer=0;camera=TEE;
 }
 
@@ -166,6 +166,7 @@ function command(id) {
   if(id==='close'||id==='closeHelp'||id==='closeOptions') {ui.modal=null;return;}
   if(id==='sound') {ui.muted=!ui.muted;sound.enabled=!ui.muted;sound.unlock();sound.movement();sound.strike(.35);return;}
   if(id==='guide') {ui.guided=!ui.guided;return;}
+  if(id==='hammer') {ui.hammer=ui.hammer==null?0:ui.hammer===0?1:null;return;}
   if(id==='reduced') {ui.reduced=!ui.reduced;return;}
   if(id==='pro') {start('solo',0,'pro');return;}
   if(['duo','solo','practice'].includes(id)) {start(id);return;}

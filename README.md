@@ -10,7 +10,7 @@ One rock left. The Foxes trail by one and need a second stone closer than the Ow
 
 Run `node serve.mjs` from this directory with Node 22.18 or later. Open the loopback URL it prints in desktop Chrome. Any static server rooted at `game/` also works. The game needs no install, build, external files or internet connection.
 
-Press **M** to start a full three-end match against a club or pro skip, share a keyboard with a friend, take a draw drill or pick a late-end challenge.
+Press **M** to start a full three-end match against a club or pro skip, share a keyboard with a friend, take a draw drill or pick a late-end challenge. Choose the first hammer in the match menu. By default the computer throws last in the opening end of a solo match. Pick Foxes to take the hammer yourself.
 
 | Action | Input |
 | --- | --- |

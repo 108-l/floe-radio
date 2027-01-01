@@ -19,12 +19,12 @@ export const calls = [
     shot:{aim:-.53,weight:.22,turn:1} }
 ];
 
-export function newMatch(mode='puzzle',puzzle=0,level='club',seed=1) {
+export function newMatch(mode='puzzle',puzzle=0,level='club',seed=1,openingHammer=null) {
   const setup=mode==='puzzle'?calls[puzzle]:null;
   const match={mode,puzzle,level,seed:setup?1:seed,limit:mode==='practice'?1:3,end:setup?3:1,
     totals:setup?[...setup.totals]:[0,0],lines:setup?setup.lines.slice():[],
     stones:setup?setup.rocks.map(([team,x,y],i)=>rest(i+1,team,x,y,i*1.7+.4)):[],
-    hammer:setup?.hammer??(mode==='solo'?1:0),index:setup?.index??0,
+    hammer:setup?.hammer??openingHammer??(mode==='solo'?1:0),index:setup?.index??0,
     finished:false,result:null,last:null,notice:'',best:0,attempts:0,solved:null};
   ready(match,setup?.shot);
   return match;

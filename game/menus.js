@@ -42,7 +42,8 @@ export function overlay(c,ui) {
     btn('sound',370,552,550,50,ui.muted?'Off':'On');
     btn('closeOptions',370,658,550,47,'Back to the ice','go');
   } else {
-    say('Three ends  /  four stones per side',198,MINT,20);
+    say('3 ends  ·  4 rocks each',193,MINT,19);
+    btn('hammer',648,172,272,38,'First hammer    '+(ui.hammer==null?'Default':ui.hammer?'Owls':'Foxes'),'soft',16);
     btn('solo',370,224,266,60,'vs Club skip','go',22);
     btn('pro',650,224,270,60,'vs Pro skip','soft',22);
     btn('duo',370,307,550,56,'Two players  ·  pass the keyboard');

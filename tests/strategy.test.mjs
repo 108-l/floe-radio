@@ -5,6 +5,15 @@ import { score, whoseTurn } from '../game/ends.js';
 import { R, WALL, HOG, HOUSE, aimThrough } from '../game/ice.js';
 import { chooseShot } from '../game/skip.js';
 
+test('choosing the hammer changes the first player only in normal matches',()=>{
+  const home=newMatch('solo',0,'club',1,0);
+  assert.equal(home.hammer,0);
+  assert.equal(home.team,1);
+  assert.equal(home.phase,'thinking');
+  assert.equal(newMatch('duo',0,'club',1,1).team,0);
+  assert.equal(newMatch('puzzle',0,'club',1,1).hammer,0);
+});
+
 function delivery(m,from=1000,until=1000) {
   release(m);
   while(m.phase==='glide') {
